@@ -1,4 +1,4 @@
-# OMNI-Downloader
+# TOTALITY-Downloader
 
 A Simple Python script that downloads media from Youtube, SoundCloud, Spotify and Twitter!
 
