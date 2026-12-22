@@ -8,22 +8,28 @@ import sys
 import tempfile
 import threading
 import urllib.request
+import webbrowser
 import tkinter as tk
 from tkinter import messagebox
 from pathlib import Path
 from urllib.parse import urlparse
 
 BG, CARD, ACCENT, MUTED, LINE = "#0f0f12", "#1c1c22", "#FE0032", "#8b8b96", "#a5a5b0"
+BAR_RED = "#F72A56"
+TOGGLE_RED = "#F72A56"
+REPO_URL = "https://github.com/BananaBoiGames/TOTALITY-Downloader"
 HOVER_GRAY = "#2a2a33"
 HIDE_CONSOLE = 0x08000000
 
 WIDTH, HEIGHT = 480, 580
 SITES = {"YouTube": ("youtube.com", "youtu.be"), "Twitter": ("twitter.com", "x.com"),
-         "SoundCloud": ("soundcloud.com",), "Spotify": ("open.spotify.com",)}
+         "TikTok": ("tiktok.com",), "SoundCloud": ("soundcloud.com",), "Spotify": ("open.spotify.com",)}
 SPOTIFY_LABEL = "Spotify\n(EXPERIMENTAL)"
-SITE_COLORS = {"YouTube": "#FE0032", "Twitter": "#4A4A52", "SoundCloud": "#FE4000", "Spotify": "#1ED760"}
+SITE_COLORS = {"YouTube": "#FE0032", "Twitter": "#4A4A52", "TikTok": "#25F4EE",
+               "SoundCloud": "#FE4000", "Spotify": "#1ED760"}
 AUDIO_TYPES = {"MP3": "mp3", "OGG": "vorbis", "WAV": "wav", "FLAC": "flac"}
-VIDEO_TYPES = {"YouTube": ["MP4", "WEBM", "MOV", "MKV"], "Twitter": ["MP4", "MKV", "MOV"]}
+VIDEO_TYPES = {"YouTube": ["MP4", "WEBM", "MOV", "MKV"], "Twitter": ["MP4", "MKV", "MOV"],
+               "TikTok": ["MP4", "MKV", "MOV"]}
 CLIP_TYPES = ["MP4", "GIF"]
 GIF_TYPES = ["GIF", "Single frames", "WEBP"]
 FONT = "YT2MP3 Condensed"
@@ -55,7 +61,7 @@ def add_font():
 
 def deno_location():
     app_data = Path(os.getenv("LOCALAPPDATA", Path.home() / "AppData" / "Local"))
-    return app_data / "YT2MP3" / "runtime" / "deno.exe"
+    return app_data / "TOTALITY" / "runtime" / "deno.exe"
 
 
 def deno_runs(path):
@@ -86,7 +92,7 @@ def get_deno(report_progress):
     temporary = target.with_suffix(".tmp")
 
     try:
-        request = urllib.request.Request(url, headers={"User-Agent": "YT2MP3"})
+        request = urllib.request.Request(url, headers={"User-Agent": "TOTALITY"})
         with urllib.request.urlopen(request, timeout=30) as response, open(archive, "wb") as output:
             total = int(response.headers.get("Content-Length", 0))
             received = 0
@@ -126,13 +132,13 @@ def main():
     except Exception as error:
         root = tk.Tk()
         root.withdraw()
-        messagebox.showerror("YouTube to MP3", "A Python component is missing from this build. "
+        messagebox.showerror("TOTALITY", "A Python component is missing from this build. "
                              "Please rebuild the EXE with the provided build command.\n\n" + str(error))
         root.destroy()
         return
 
     root = tk.Tk()
-    root.title("YouTube -> .MP3")
+    root.title("TOTALITY")
     root.configure(bg=BG)
     x = (root.winfo_screenwidth() - WIDTH) // 2
     y = (root.winfo_screenheight() - HEIGHT) // 2
@@ -141,7 +147,7 @@ def main():
     try:
         if os.name == "nt":
             import ctypes
-            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("yt2mp3")
+            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("TOTALITY.Downloader")
             root.iconbitmap(default=str(find_file("icon.ico")))
     except (OSError, tk.TclError):
         pass
@@ -152,7 +158,7 @@ def main():
     title.pack(pady=(0, 12))
     bar = tk.Canvas(setup, width=300, height=16, bg=CARD, highlightthickness=1, highlightbackground=LINE)
     bar.pack()
-    fill = bar.create_rectangle(0, 0, 0, 16, fill=ACCENT, width=0)
+    fill = bar.create_rectangle(0, 0, 0, 16, fill=BAR_RED, width=0)
     status = {"progress": 0.0, "done": False, "error": None, "path": None}
 
     def update_progress(value):
@@ -180,7 +186,8 @@ def main():
             root.after(100, poll)
             return
         if status["error"]:
-            message = "YT2MP3 couldn't download its required YouTube component. Check your internet connection and try again."
+            message = ("TOTALITY couldn't download its required YouTube component. "
+                       "Check your internet connection and try again.")
             messagebox.showerror("Setup failed", message + "\n\n" + status["error"], parent=root)
             root.destroy()
             return
@@ -232,15 +239,15 @@ def convert_file(ffmpeg, source, target):
             "-c:v", "libvpx-vp9", "-crf", "24", "-b:v", "0", "-row-mt", "1"]
         args += ["-c:a", "copy"] if audio in ("opus", "vorbis") else ["-c:a", "libopus", "-b:a", "192k"]
     else:
-        fine = ("h264", "hevc", "av1") if kind == "MP4" else ("h264", "hevc")
-        args = ["-c:v", "copy"] if video in fine else [
+        can_copy = ("h264", "hevc", "av1") if kind == "MP4" else ("h264", "hevc")
+        args = ["-c:v", "copy"] if video in can_copy else [
             "-c:v", "libx264", "-crf", "18", "-pix_fmt", "yuv420p"]
         args += ["-c:a", "copy"] if audio == "aac" else ["-c:a", "aac", "-b:a", "256k"]
 
-    done = subprocess.run([ffmpeg, "-y", "-loglevel", "error", "-i", str(source), *args, str(target)],
+    result = subprocess.run([ffmpeg, "-y", "-loglevel", "error", "-i", str(source), *args, str(target)],
                           capture_output=True, text=True, errors="replace", **flags)
-    if done.returncode != 0:
-        raise RuntimeError("Converting failed: " + done.stderr.strip()[-120:])
+    if result.returncode != 0:
+        raise RuntimeError("Converting failed: " + result.stderr.strip()[-120:])
 
 
 def to_seconds(text):
@@ -286,8 +293,8 @@ def run_app(root, deno_file):
             self.title_label = ctk.CTkLabel(self, text="YouTube -> .MP3", font=(FONT, 34))
             self.title_label.pack(pady=(44, 14))
             self.site_tabs = ctk.CTkSegmentedButton(
-                self, values=["YouTube", "Twitter", "SoundCloud", SPOTIFY_LABEL], width=400, height=44,
-                dynamic_resizing=False, corner_radius=0, border_width=1, font=(FONT, 14), fg_color=LINE,
+                self, values=["YouTube", "Twitter", "TikTok", "SoundCloud", SPOTIFY_LABEL], width=440, height=44,
+                dynamic_resizing=False, corner_radius=0, border_width=1, font=(FONT, 13), fg_color=LINE,
                 unselected_color=CARD, unselected_hover_color=HOVER_GRAY, selected_color=ACCENT,
                 selected_hover_color=ACCENT, command=self.pick_site)
             self.site_tabs.set("YouTube")
@@ -350,12 +357,13 @@ def run_app(root, deno_file):
             self.path_label = ctk.CTkLabel(self, text="", text_color=MUTED, font=(FONT, 14))
             self.path_label.pack()
             self.progress_bar = ctk.CTkProgressBar(self, width=400, height=10, corner_radius=0, border_width=1,
-                                          border_color=LINE, fg_color=CARD, progress_color=ACCENT)
+                                          border_color=LINE, fg_color=CARD, progress_color=BAR_RED)
             self.progress_bar.pack(pady=10)
             self.status_label = ctk.CTkLabel(self, text="", wraplength=420, font=(FONT, 15))
             self.status_label.pack()
             self.idle, self.working = load_gif("piz1.gif"), load_gif("piz2.gif")
-            self.sprite = ctk.CTkLabel(self, text="", width=80, height=80)
+            self.sprite = ctk.CTkLabel(self, text="", width=80, height=80, cursor="hand2")
+            self.sprite.bind("<Button-1>", self.open_repo)
             x, y, corner = random.choice(
                 [(0, 0, "nw"), (1, 0, "ne"), (0, 1, "sw"), (1, 1, "se")])
             self.sprite.place(relx=x, rely=y, anchor=corner)
@@ -369,10 +377,11 @@ def run_app(root, deno_file):
             self.link_box.configure(placeholder_text=self.link_hint())
             self.message, self.progress = ("", MUTED), 0.0
             self.focus()
+            self.recolor()
 
         def link_hint(self):
             if self.mode_tabs.get() == "Clips":
-                return "Paste a YouTube clip or video link"
+                return "Paste a YouTube clip or video link" if self.site == "YouTube" else "Paste a TikTok video link"
             if self.site == "Twitter":
                 return "Paste a Twitter / X video link"
             if self.site == "Spotify":
@@ -380,7 +389,8 @@ def run_app(root, deno_file):
             return f"Paste a {self.site} {'playlist ' if self.is_playlist else ''}link"
 
         def update_title(self):
-            self.title_label.configure(text=f"{self.site} -> {self.extension}")
+            ending = "CLIP" if self.mode_tabs.get() == "Clips" else self.extension
+            self.title_label.configure(text=f"{self.site} -> {ending}")
 
         def pick_site(self, value):
             self.site = "Spotify" if value == SPOTIFY_LABEL else value
@@ -388,9 +398,9 @@ def run_app(root, deno_file):
             self.list_tabs.configure(values=[single, "Playlist (EXPERIMENTAL)"])
             self.list_tabs.set(single)
             self.pick_list_tab(single)
-            third = "Clips" if self.site == "YouTube" else "GIF"
+            third = "Clips" if self.site in ("YouTube", "TikTok") else "GIF"
             kind = self.mode_tabs.get()
-            if self.site not in ("YouTube", "Twitter"):
+            if self.site not in VIDEO_TYPES:
                 kind = "Audio"
             elif kind in ("Clips", "GIF"):
                 kind = third
@@ -415,24 +425,31 @@ def run_app(root, deno_file):
             else:
                 self.time_row.pack_forget()
             self.link_box.configure(placeholder_text=self.link_hint())
+            self.recolor()
 
         def recolor(self):
             color = SITE_COLORS[self.site]
-            text = "#0f0f12" if self.site == "Spotify" else "white"
-            for tabs in (self.site_tabs, self.list_tabs, self.mode_tabs):
-                tabs.configure(selected_color=color, selected_hover_color=color)
+            text = "#0f0f12" if self.site in ("Spotify", "TikTok") else "white"
+            toggle_color, toggle_text = (TOGGLE_RED, "white") if self.site == "TikTok" else (color, text)
+            groups = ((self.site_tabs, color, text), (self.list_tabs, toggle_color, toggle_text),
+                      (self.mode_tabs, toggle_color, toggle_text))
+            for tabs, tab_color, tab_text in groups:
+                tabs.configure(selected_color=tab_color, selected_hover_color=tab_color)
                 for button in tabs._buttons_dict.values():
                     chosen = button.cget("text") == tabs.get()
-                    button.configure(text_color=text if chosen else "white",
-                                     text_color_disabled=text if chosen else "#8b8b96")
+                    button.configure(text_color=tab_text if chosen else "white",
+                                     text_color_disabled=tab_text if chosen else "#8b8b96")
             self.download_button.configure(fg_color=color, hover_color=color, text_color=text)
-            self.progress_bar.configure(progress_color=color)
+            self.progress_bar.configure(progress_color=BAR_RED if self.site == "YouTube" else color)
             self.type_menu.configure(dropdown_hover_color=color)
 
         def pick_type(self, value):
             self.extension = ".PNG" if value == "Single frames" else "." + value
             self.message, self.progress = ("", MUTED), 0.0
             self.update_title()
+
+        def open_repo(self, event=None):
+            webbrowser.open(REPO_URL)
 
         def play_sprite(self):
             frames = self.working if self.is_busy else self.idle
@@ -464,11 +481,11 @@ def run_app(root, deno_file):
                 self.progress_bar.set(self.progress)
             state = "disabled" if self.is_busy else "normal"
             self.set_if_changed(self.download_button, state=state)
-            self.set_if_changed(self.list_tabs, state="disabled" if self.is_busy or self.site in ("Twitter", "Spotify")
-                               or self.mode_tabs.get() == "Clips" else "normal")
+            no_playlists = self.site in ("Twitter", "TikTok", "Spotify") or self.mode_tabs.get() == "Clips"
+            self.set_if_changed(self.list_tabs, state="disabled" if self.is_busy or no_playlists else "normal")
             self.set_if_changed(self.site_tabs, state=state)
             self.set_if_changed(self.type_menu, state=state)
-            sites = {"Audio": SITES, "Video": VIDEO_TYPES, "GIF": ("Twitter",), "Clips": ("YouTube",)}
+            sites = {"Audio": SITES, "Video": VIDEO_TYPES, "GIF": ("Twitter",), "Clips": ("YouTube", "TikTok")}
             for kind, button in self.mode_tabs._buttons_dict.items():
                 allowed = not self.is_busy and self.site in sites[kind] and self.site in VIDEO_TYPES
                 self.set_if_changed(button, state="normal" if allowed else "disabled")
@@ -491,7 +508,8 @@ def run_app(root, deno_file):
                 try:
                     self.clip_range = (to_seconds(self.start_box.get() or "0"), to_seconds(self.end_box.get()))
                 except ValueError:
-                    self.message = ("Paste a clip link, or type a start and end time like 1:23.", ACCENT)
+                    self.message = ("Type a start and end time like 1:23." if self.site == "TikTok"
+                                    else "Paste a clip link, or type a start and end time like 1:23.", ACCENT)
                     return
                 if self.clip_range[1] <= self.clip_range[0]:
                     self.message = ("The end time must be after the start time.", ACCENT)
@@ -543,12 +561,13 @@ def run_app(root, deno_file):
                 "no_color": True,
             }
             temp_folder = None
-            if self.site == "Twitter":
-                del options["playlist_items"]
-                options["noplaylist"] = False
+            if self.site in ("Twitter", "TikTok"):
                 options["outtmpl"] = "%(title).120B.%(ext)s"
                 temp_folder = tempfile.TemporaryDirectory(dir=folder, ignore_cleanup_errors=True)
                 options["paths"] = {"home": temp_folder.name}
+            if self.site == "Twitter":
+                del options["playlist_items"]
+                options["noplaylist"] = False
             if self.wants_video:
                 del options["postprocessors"]
                 sound = "aac" if self.extension in (".MP4", ".MOV") else "opus"
