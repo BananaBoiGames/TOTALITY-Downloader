@@ -15,3 +15,7 @@ Spotify: Audio (SPOTIFY IS VERY EXPERIMENTAL)
 For Youtube and SoundCloud you can also download Playlists!
 
 If you find any bugs, please let me know in issues!
+
+DOWNLOAD THIS FOR A DOPE ASS VISUALIZER
+
+https://github.com/minecraftGman/AcidTunes
