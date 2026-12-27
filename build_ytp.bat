@@ -13,11 +13,11 @@ py -3 -c "import imageio_ffmpeg; print(imageio_ffmpeg.get_ffmpeg_exe())"
 if errorlevel 1 goto :error
 
 echo Building TOTALITY.exe...
-py -3 -m PyInstaller --noconfirm --clean --onefile --windowed --name "TOTALITY" --icon="icon.ico" --add-data "piz1.gif;." --add-data "piz2.gif;." --add-data "Adult-Swim-Font.ttf;." --collect-all customtkinter --collect-all PIL --collect-all imageio_ffmpeg --hidden-import=yt_dlp --hidden-import=yt_dlp_ejs ytp_exe.py
+py -3 -m PyInstaller --noconfirm --clean --onefile --windowed --name "TDownloader" --icon="icon.ico" --add-data "piz1.gif;." --add-data "piz2.gif;." --add-data "Adult-Swim-Font.ttf;." --collect-all customtkinter --collect-all PIL --collect-all imageio_ffmpeg --hidden-import=yt_dlp --hidden-import=yt_dlp_ejs ytp_exe.py
 if errorlevel 1 goto :error
 
 echo.
-echo Build complete: dist\TOTALITY.exe
+echo Build complete: dist\TDownloader.exe
 pause
 exit /b 0
 
